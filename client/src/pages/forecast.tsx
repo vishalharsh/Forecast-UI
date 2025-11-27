@@ -382,7 +382,7 @@ function ConfigureModal({
                         control={form.control}
                         name="enabled"
                         render={({ field }) => (
-                          <div className="flex flex-row items-center justify-between rounded-lg border p-4 bg-secondary/20">
+                          <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4 bg-secondary/20">
                             <div className="space-y-0.5">
                               <FormLabel className="text-base">Enable Model</FormLabel>
                               <FormDescription>
@@ -395,7 +395,7 @@ function ConfigureModal({
                                 onCheckedChange={field.onChange}
                               />
                             </FormControl>
-                          </div>
+                          </FormItem>
                         )}
                       />
 
