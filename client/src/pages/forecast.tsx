@@ -134,7 +134,6 @@ export default function ForecastPage() {
           </div>
 
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" className="text-muted-foreground">Documentation</Button>
             <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center text-xs font-medium">
               JD
             </div>
@@ -339,7 +338,8 @@ function ConfigureModal({
   const saveMutation = useMutation({
     mutationFn: (data: ModelConfig) => api.saveConfig(model.model_id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["config", model.model_id] });
+      // Invalidate all config queries to ensure the list updates
+      queryClient.invalidateQueries({ queryKey: ["config"] });
       toast({
         title: "Configuration Saved",
         description: `${model.display_name} settings have been updated.`,
@@ -371,9 +371,9 @@ function ConfigureModal({
             <div className="p-8 flex justify-center">Loading config...</div>
           ) : (
             <Form {...form}>
-              <form id="config-form" onSubmit={form.handleSubmit(onSubmit)} className="h-full flex flex-col">
-                <div className="flex-1 overflow-y-auto p-6">
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <form id="config-form" onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col h-full max-h-[80vh]">
+                <ScrollArea className="flex-1 p-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pb-6">
                     
                     {/* Left Column: Settings */}
                     <div className="lg:col-span-2 space-y-6">
@@ -650,16 +650,16 @@ function ConfigureModal({
                       />
                     </div>
                   </div>
-                </div>
+                </ScrollArea>
                 
-                <div className="border-t p-4 flex justify-end gap-2 bg-secondary/10">
+                <DialogFooter className="p-4 border-t bg-background">
                   <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>
                     Cancel
                   </Button>
                   <Button type="submit" disabled={saveMutation.isPending}>
                     {saveMutation.isPending ? "Saving..." : "Save Configuration"}
                   </Button>
-                </div>
+                </DialogFooter>
               </form>
             </Form>
           )}
