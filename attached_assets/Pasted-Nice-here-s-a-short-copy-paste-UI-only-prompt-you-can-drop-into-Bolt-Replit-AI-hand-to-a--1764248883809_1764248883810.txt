@@ -1,0 +1,121 @@
+Nice — here’s a short, copy-paste **UI-only prompt** you can drop into Bolt / Replit AI / hand to a frontend dev to build *just the Forecast tab*: a single page that lists all ML models and allows configuring each model for a selected client/site. It’s focused, minimal, and ready for review.
+
+---
+
+# Prompt — Forecast Tab (Models List + Configure)
+
+Build a single **Forecast** tab page inside GXO IQ that shows all available ML models and lets an authorized user configure each model per selected client/site/WMS. UI-only work — mock APIs acceptable.
+
+## Page layout / components
+
+1. **Top: Client & Site scope selector**
+
+   * Client dropdown, Site dropdown (changes scope for configurations).
+
+2. **Models List (main area)**
+
+   * Table or card list of models (columns: model name, short description, configured? (yes/no), enabled toggle (for current scope), actions).
+   * Actions per model: Configure, Run Now (if enabled), View Config (if configured).
+
+3. **Configure Modal (opens when Configure clicked)**
+
+   * Header: `Configure: <Model Display Name>`
+   * Form fields (minimal required for review):
+
+     * Enabled (toggle)
+     * Entity Type (dropdown): `item`, `volume_driver`
+     * Entity Definition (dynamic dropdown):
+
+       * if `item` → `sku`, `sku_channel`
+       * if `volume_driver` → `inbound`, `outbound`
+     * Time Granularity (dropdown): `daily`, `weekly`, `hourly` (hourly only for volume_driver)
+     * Horizon (number) + unit dropdown (`days`, `weeks`, `hours`)
+     * History Window (number) + unit (`months`, `days`)
+     * Schedule: Frequency (`daily`, `weekly`, `manual`); if daily/weekly show time picker (UTC); if weekly show day picker
+     * Run Owner Email (input, validated)
+   * Right column: small **Data Health** panel (if dataset_identifier exists) showing `OK/WARN/FAIL`; if no dataset, show button `Generate dataset` which triggers mock API and shows returned dataset id.
+   * Footer: Cancel, Save buttons. Save disabled until validations pass.
+
+4. **Run Now Confirmation**
+
+   * If model is enabled, Run Now opens confirmation modal showing client/site, model, entity definition, horizon; on confirm call mock run API and show toast with run_id and link to Run Status (UI-only).
+
+## Mock API endpoints (for UI integration/demo)
+
+* `GET /api/v1/models`
+  → `{ models: [{ model_id, display_name, description }] }`
+* `GET /api/v1/models/{model_id}/config?client_id=&site_id=&wms_type=`
+  → returns existing config or 404 if none
+* `POST /api/v1/models/{model_id}/config`
+  → creates/updates config, returns `{ config_id, dataset_identifier? }`
+* `POST /api/v1/models/{model_id}/dataset-generate`
+  → returns `{ dataset_identifier, dataset_version }` after simulated delay
+* `GET /api/v1/forecast/data-health?dataset_identifier=`
+  → returns `{ health_status: "OK"|"WARN"|"FAIL", row_count, earliest_date, latest_date }`
+* `POST /api/v1/models/{model_id}/run`
+  → returns `{ run_id, status_endpoint }`
+
+## Validation rules (client-side)
+
+* Required: entity_type, entity_definition, time_granularity, horizon (>0), history_window.
+* schedule_time required if frequency != manual.
+* email must be valid format.
+* horizon limits: days ≤ 365, weeks ≤ 52, hours ≤ 672.
+
+## Stories / demo states to supply (Storybook or simple demo)
+
+* Models list with 3 models (one configured+enabled, one configured+disabled, one unconfigured).
+* Configure modal create-new (empty) state.
+* Configure modal edit (prefilled) state.
+* Data Health: OK and FAIL states.
+* Run Now flow success toast.
+
+## Small UX rules
+
+* Show configured? column: if config exists for current scope show check and enabled state.
+* Disable Run Now unless enabled and dataset health is OK (allow override with confirmation).
+* All modals must be keyboard accessible and have focus trap.
+* Provide concise help text under Entity Type and Entity Definition.
+
+## Acceptance criteria
+
+* Forecast tab lists models and reflects config state for selected client/site.
+* Clicking Configure opens modal with dynamic Entity Definition and validations.
+* Save calls mock POST and shows success; returned dataset_identifier (if generated) appears in Data Health panel.
+* Run Now works when enabled and shows run_id toast (mock).
+* Data Health displays OK/FAIL and blocks enabling if FAIL (unless user confirms override).
+
+## Minimal mock data examples
+
+Models:
+
+```json
+{ "models": [
+  {"model_id":"auto-ensemble-v1","display_name":"Auto Ensemble","description":"Daily SKU forecasting"},
+  {"model_id":"volume-driver-v1","display_name":"Volume Driver","description":"Hourly inbound/outbound workload"}
+]}
+```
+
+Config example (GET):
+
+```json
+{
+ "config_id":"cfg-1",
+ "enabled": true,
+ "entity_type":"item",
+ "entity_definition":"sku_channel",
+ "time_granularity":"daily",
+ "horizon":12,
+ "horizon_unit":"weeks",
+ "history_window":12,
+ "history_window_unit":"months",
+ "schedule_frequency":"daily",
+ "schedule_time_utc":"02:00:00",
+ "run_owner_email":"ops@example.com",
+ "dataset_identifier":"GXO_FORECASTS.CLIENT123_SITE01_DEMAND_DAILY_V1"
+}
+```
+
+---
+
+Paste this into Bolt / Replit AI or give to a frontend dev. Want the exact component prop types + a tiny JSON mock server file to paste in next?
