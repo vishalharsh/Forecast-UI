@@ -1,0 +1,194 @@
+Paste this entire prompt into your Replit AI / Bolt chat (or hand to a frontend dev). It tells the Replit assistant exactly what to add to your existing Forecast Models UI: replace **Run Now** with **View Model**, open a details panel like your second screenshot, show accuracy KPIs and recent runs (full right-column), and let a double-click (or button) on a recent run open a two-tab drilldown (Results table + Graph) populated with **sample data**. Includes API mocks, example payloads, UI behaviour, and acceptance criteria.
+
+---
+
+# Replit prompt — Upgrade Forecast Models UI: View Model + Results & Graph
+
+We already have the Forecast Models page implemented (models list with **Configure** and **Run Now**). Continue from there and implement the following UI updates and sample data:
+
+## 1) Replace **Run Now** with **View Model**
+
+* Replace the **Run Now** button on each model row with a **View Model** button (primary blue).
+* Clicking **View Model** opens a right-side **View Model** panel (drawer) — not a full page — matching the layout in the second screenshot attached.
+* Also make double-click on the model row open the same **View Model** panel.
+
+## 2) View Model panel layout & content (single panel)
+
+**Header**
+
+* Title: `View Model — <display_name>` (subtext: `<model_id>`)
+* Scope line: `Client A / Site 01 (East) / WMX`
+* Remove: **Edit**, **Model Group**, **Run** buttons (do not include these actions in the panel).
+
+**Top meta row**
+
+* Show: Config ID, Enabled toggle (read-only), Horizon, Granularity, Last run timestamp, Dataset ID (copyable)
+* All fields are read-only in this view.
+
+**Accuracy KPI row** (prominent cards; small sparkline optional)
+
+* **MAPE** (percent)
+* **RMSE**
+* **MAE**
+* **Bias** (percent)
+* **Coverage P90** (percent)
+* Values should be loaded from metrics API mock below.
+
+**Main body**
+
+* Two-column layout:
+
+  * **Left (60%)**: A card with header `Accuracy` and below it a compact sparkline/mini-chart and then a collapsible `Forecast Results` area showing a **table** (see section 4).
+  * **Right (40%)**: **Recent Runs** list that occupies the full right column. Remove Parameters/Regressors boxes — only keep runs.
+
+**Recent Runs list**
+
+* Show most recent 8 runs: each row shows `run_date`, `entities_count`, `status` (Complete/Failed/Running), and a small accuracy summary (MAPE %).
+* Clicking a row OR double-click opens the **Run Details** page (see section 3).
+* Provide a button `Open Run` on each row for clarity.
+
+**Behavior**
+
+* Load config + metrics + recent runs in parallel when panel opens.
+* Show skeleton loaders for KPI and Runs while data loads.
+* If `data_health` = FAIL show a red banner above KPIs: **Data health FAIL — forecasts missing.** Show `Generate Dataset` button (calls dataset-generate mock).
+
+## 3) Run Details page (drilldown) — two tabs
+
+When user clicks `Open Run` or double-clicks a run, open a **new page** or **centered modal** (either ok — use page for simpler Replit routing) with two tabs:
+
+**Tab A — Results (table)**
+
+* Title: `Forecasted Results`
+* Table columns: `Timestamp | Horizon | Predicted | Lower | Upper | Actual`
+* Table is paginated (page size 50) and supports CSV download.
+* Use sample forecast rows (see sample data below).
+
+**Tab B — Graph**
+
+* Title: `Forecast vs Actual`
+* Interactive time-series chart:
+
+  * X-axis: timestamp
+  * Y-axis: value (units)
+  * Show: historical actuals (solid red/gray line), forecast median (solid blue line), shaded band for [lower, upper] (light blue).
+  * Tooltip on hover: show timestamp, predicted, lower, upper, actual.
+  * Legend toggle for each series.
+* Provide small entity selector (dropdown) above the chart — default to aggregated/site-level or the first entity in sample data.
+
+**Run Details header**
+
+* Run ID, status, started_at, finished_at, config_id, model_id
+* Link/button back to Model view.
+
+## 4) Mock API endpoints & sample data
+
+Implement simple mocked endpoints (in Replit) that return the following JSON. These are used by the UI.
+
+### 4.1 GET model config
+
+`GET /api/mock/models/:model_id/config?client_id=client_a&site_id=site_01`
+
+Response:
+
+```json
+{
+  "config_id":"cfg-1224567",
+  "model_id":"auto-ensemble-v1",
+  "display_name":"Auto Ensemble",
+  "enabled": true,
+  "horizon": 12,
+  "horizon_unit":"weeks",
+  "time_granularity":"daily",
+  "last_run_at":"2024-04-12T02:00:00Z",
+  "dataset_identifier":"GXO_FORECAST_CLIENTA_SITE01_DAILY_V1",
+  "data_health": { "status":"OK", "row_count":12450, "earliest_date":"2023-01-01", "latest_date":"2024-04-11" }
+}
+```
+
+### 4.2 GET recent runs
+
+`GET /api/mock/forecast/configs/:config_id/runs?limit=8`
+
+Response:
+
+```json
+{
+  "runs":[
+    { "run_id":"run-20240412-01","run_date":"2024-04-12T02:00:00Z","entities":52,"status":"COMPLETE","metrics":{"mape":5.9,"rmse":1427.3} },
+    { "run_id":"run-20240405-01","run_date":"2024-04-05T02:00:00Z","entities":41,"status":"COMPLETE","metrics":{"mape":6.1,"rmse":1501.2} },
+    { "run_id":"run-20240329-01","run_date":"2024-03-29T02:00:00Z","entities":50,"status":"COMPLETE","metrics":{"mape":6.4,"rmse":1389.8} },
+    { "run_id":"run-20240322-01","run_date":"2024-03-22T02:00:00Z","entities":48,"status":"FAILED","metrics":{"mape":null,"rmse":null} }
+  ]
+}
+```
+
+### 4.3 GET run details (forecast rows + metrics)
+
+`GET /api/mock/forecast/runs/:run_id/details?entity=ALL&page=1&page_size=50`
+
+Response:
+
+```json
+{
+  "run_id":"run-20240412-01",
+  "config_id":"cfg-1224567",
+  "status":"COMPLETE",
+  "started_at":"2024-04-12T01:00:00Z",
+  "finished_at":"2024-04-12T02:10:00Z",
+  "metrics":{"mape":5.9,"rmse":1427.3,"mae":819.5,"bias":0.3,"coverage_p90":94.7},
+  "forecast_rows":[
+    {"timestamp":"2024-04-10T00:00:00Z","horizon":12,"predicted":1845,"lower":1299.9,"upper":1806,"actual":1820},
+    {"timestamp":"2024-04-10T01:00:00Z","horizon":11,"predicted":1873,"lower":1294.0,"upper":1675,"actual":1852},
+    {"timestamp":"2024-04-10T02:00:00Z","horizon":10,"predicted":1813,"lower":1292.2,"upper":1705,"actual":1772}
+    /* include 50 rows or generate rows programmatically */
+  ]
+}
+```
+
+> Implement the mock server so the `forecast_rows` array can be paginated and the graph tab reads the same data (or a subset for performance).
+
+## 5) UI behaviour details & acceptance
+
+* **Open panel**: clicking **View Model** opens panel with config (from 4.1), KPIs (from 4.3.metrics) and recent runs (4.2).
+* **Recent runs**: double-clicking a run (or clicking `Open Run`) opens the Run Details page with tabs. The Results tab shows `forecast_rows` table; Graph tab visualizes the same rows.
+* **Download CSV**: `POST /api/mock/forecast/runs/:run_id/export` returns a temporary link to download a CSV of `forecast_rows`.
+* **No edits**: The panel must not allow editing config — edit functionality will remain on the Configure modal (separate).
+* **RBAC**: If user lacks `forecast_view` permission, hide `View Model` button. Use a mock `GET /api/mock/user/info` returning `{ "permissions": ["forecast_view","forecast_run"] }`.
+* **Responsive**: Panel should be responsive and scroll when vertical space is limited.
+
+## 6) Sample front-end tasks to implement (for Replit assistant)
+
+* Add route `/models/:model_id/view` or implement drawer component that fetches config + runs + metrics.
+* Replace Run Now button in model list with View Model button that navigates / opens drawer.
+* Create `ModelViewPanel` React component with props: `modelId, clientId, siteId`.
+* Create `RunDetailsPage` with two tabs: Results (table) and Graph (chart) using a chart library (Chart.js / Recharts / ApexCharts).
+* Implement mock REST endpoints above (node/express or static JSON endpoints) inside Replit and wire UI to them.
+* Add CSV export button in Results tab using mock export endpoint.
+
+## 7) Small UX polish & copy
+
+* KPI tooltips: `MAPE — Mean Absolute Percentage Error (last run)`
+* Data health banner copy: `Dataset health: FAIL — no forecasts available. Click Generate dataset to create training data.`
+* Run row quick label if status = FAILED (red) or COMPLETE (green).
+
+## 8) Acceptance checklist (what I will test)
+
+* [ ] On Model list, **View Model** appears and Run Now removed.
+* [ ] Clicking View Model opens panel with config, KPIs and Recent Runs.
+* [ ] Recent runs list shows at least 4 sample runs (from mock).
+* [ ] Double-click run or Open Run button opens Run Details page with Results and Graph tabs.
+* [ ] Results table displays forecast rows and supports CSV download.
+* [ ] Graph displays forecast vs actual with shaded quantiles and hover tooltip.
+* [ ] Mock endpoints return sample data; UI works with them offline in Replit.
+* [ ] All UI actions respect mock permissions from `/api/mock/user/info`.
+
+---
+
+If you want, in the next message I will:
+
+1. **Generate the exact React component skeletons** (`ModelViewPanel`, `RunsList`, `RunDetailsPage`) with sample props and fetch calls to the mock endpoints above.
+2. **Create the node/express mock server code** (single file) you can paste into Replit to serve the sample endpoints and CSV exports.
+3. **Provide a minimal CSS/Tailwind snippet** to match the existing GXO IQ look.
+
+Which one should I create now?

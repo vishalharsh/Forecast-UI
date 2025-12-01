@@ -17,7 +17,8 @@ import {
   Database,
   User,
   ChevronDown,
-  Search
+  Search,
+  Eye
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -36,8 +37,10 @@ import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { api, Model, ModelConfig, DataHealth } from "@/lib/mock-api";
+import { ModelViewPanel } from "@/components/model-view-panel";
 
 // --- Helper Components ---
+
 
 const StatusBadge = ({ status }: { status: "OK" | "WARN" | "FAIL" | "NONE" }) => {
   if (status === "OK") return <Badge className="bg-green-100 text-green-800 hover:bg-green-100 border-green-200 shadow-none">OK</Badge>;
@@ -78,6 +81,7 @@ export default function ForecastPage() {
   const [selectedClient, setSelectedClient] = useState("client-123");
   const [selectedSite, setSelectedSite] = useState("site-01");
   const [configureModel, setConfigureModel] = useState<Model | null>(null);
+  const [viewModel, setViewModel] = useState<Model | null>(null);
   const [runModel, setRunModel] = useState<Model | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -91,6 +95,7 @@ export default function ForecastPage() {
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
       {/* Header / Nav */}
+
       <header className="border-b bg-card sticky top-0 z-10">
         <div className="container mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-6">
@@ -179,6 +184,7 @@ export default function ForecastPage() {
                   clientId={selectedClient} 
                   siteId={selectedSite}
                   onConfigure={() => setConfigureModel(model)}
+                  onView={() => setViewModel(model)}
                   onRun={() => setRunModel(model)}
                 />
               ))}
@@ -193,6 +199,16 @@ export default function ForecastPage() {
           open={!!configureModel} 
           onOpenChange={(open) => !open && setConfigureModel(null)}
           model={configureModel}
+          clientId={selectedClient}
+          siteId={selectedSite}
+        />
+      )}
+
+      {viewModel && (
+        <ModelViewPanel
+          open={!!viewModel}
+          onOpenChange={(open) => !open && setViewModel(null)}
+          model={viewModel}
           clientId={selectedClient}
           siteId={selectedSite}
         />
@@ -218,12 +234,14 @@ function ModelRow({
   clientId, 
   siteId, 
   onConfigure, 
+  onView,
   onRun 
 }: { 
   model: Model; 
   clientId: string; 
   siteId: string; 
   onConfigure: () => void; 
+  onView: () => void;
   onRun: () => void;
 }) {
   const { data: config, isLoading } = useQuery({
@@ -235,10 +253,10 @@ function ModelRow({
   const isEnabled = config?.enabled ?? false;
 
   return (
-    <TableRow className="group">
+    <TableRow className="group cursor-pointer" onDoubleClick={onView}>
       <TableCell className="font-medium">
         <div className="flex flex-col">
-          <span className="text-foreground font-semibold">{model.display_name}</span>
+          <span className="text-foreground font-semibold group-hover:text-primary transition-colors">{model.display_name}</span>
           <span className="text-xs text-muted-foreground font-mono mt-0.5">{model.model_id}</span>
         </div>
       </TableCell>
@@ -267,20 +285,24 @@ function ModelRow({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-2 opacity-100 transition-opacity">
-          <Button variant="outline" size="sm" onClick={onConfigure} data-testid={`btn-configure-${model.model_id}`}>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={(e) => { e.stopPropagation(); onConfigure(); }} 
+            data-testid={`btn-configure-${model.model_id}`}
+          >
             <Settings className="w-3.5 h-3.5 mr-2" />
             Configure
           </Button>
           <Button 
             variant="default" 
             size="sm" 
-            onClick={onRun} 
-            disabled={!isEnabled}
-            className={!isEnabled ? "opacity-50 cursor-not-allowed" : ""}
-            data-testid={`btn-run-${model.model_id}`}
+            onClick={(e) => { e.stopPropagation(); onView(); }} 
+            className="bg-blue-600 hover:bg-blue-700"
+            data-testid={`btn-view-${model.model_id}`}
           >
-            <Play className="w-3.5 h-3.5 mr-2" />
-            Run Now
+            <Eye className="w-3.5 h-3.5 mr-2" />
+            View Model
           </Button>
         </div>
       </TableCell>
